@@ -33,9 +33,9 @@ const busyAtom = atom(false)
 const errorAtom = atom<string | null>(null)
 
 const PRESET_OPTIONS: ReadonlyArray<{ value: PresetId; label: string; desc: string }> = [
-  { value: 'aurora', label: '오로라', desc: '보라 · 파랑 · 청록' },
-  { value: 'gold', label: '골드·오렌지', desc: '앰버 · 골드 · 코랄' },
-  { value: 'emerald', label: '에메랄드', desc: '민트 · 시안 · 그린' }
+  { value: 'aurora', label: '오로라', desc: 'Aurora · 보라·파랑·청록' },
+  { value: 'gold', label: '골드·오렌지', desc: 'Gold · 앰버·골드·코랄' },
+  { value: 'emerald', label: '에메랄드', desc: 'Emerald · 민트·시안·그린' }
 ]
 
 const INTENSITY_OPTIONS: ReadonlyArray<{ value: IntensityId; label: string }> = [
@@ -125,9 +125,9 @@ export default function Panel() {
   const activePreset = PRESET_OPTIONS.find((p) => p.value === cfg.preset) ?? PRESET_OPTIONS[0]
 
   const applyLabel = fullyApplied
-    ? '스타일 재적용'
+    ? '스타일 재적용 (Re-apply)'
     : needsUpgrade
-      ? '연결선 포함 재적용'
+      ? '연결선 포함 재적용 (Re-apply)'
       : '적용 (Apply)'
 
   return (
@@ -167,16 +167,19 @@ export default function Panel() {
           원복 (Revert)
         </Button>
         <Button variant="ghost" size="sm" icon="search" disabled={busy} onPress={refreshStatus}>
-          상태 확인
+          상태 확인 (Status)
         </Button>
       </Row>
 
-      <Card title="반짝임 스타일" description="적용된 상태에서는 버튼을 누르면 약 1초 안에 실시간 반영됩니다.">
+      <Card
+        title="반짝임 스타일 · Glow Style"
+        description="적용 후에는 옵션 변경이 실시간 반영됩니다. · Live-updates without restart once applied."
+      >
         <Stack gap="md">
           <Stack gap="xs">
             <Row justify="between" align="center">
               <Text size="xs" weight="semibold">
-                색상 프리셋
+                색상 프리셋 · Color Preset
               </Text>
               <Text size="xs" muted>
                 {activePreset.desc}
@@ -196,11 +199,14 @@ export default function Panel() {
                 </Button>
               ))}
             </Grid>
+            <Text size="xs" muted>
+              Aurora · Gold &amp; Orange · Emerald
+            </Text>
           </Stack>
 
           <Stack gap="xs">
             <Text size="xs" weight="semibold">
-              반짝임 강도
+              반짝임 강도 · Glow Intensity
             </Text>
             <Grid columns={3} gap="xs">
               {INTENSITY_OPTIONS.map((opt) => (
@@ -216,55 +222,92 @@ export default function Panel() {
                 </Button>
               ))}
             </Grid>
+            <Text size="xs" muted>
+              Soft · Normal · Vivid
+            </Text>
           </Stack>
 
           <Separator />
 
-          <Switch
-            label="일하는 워크스페이스 그라데이션 반짝임"
-            checked={cfg.workingGlow}
-            disabled={busy}
-            onChange={(checked) => void updateConfig({ workingGlow: checked })}
-          />
+          <Stack gap="none">
+            <Switch
+              label="일하는 워크스페이스 그라데이션 반짝임"
+              checked={cfg.workingGlow}
+              disabled={busy}
+              onChange={(checked) => void updateConfig({ workingGlow: checked })}
+            />
+            <Text size="xs" muted>
+              Animated gradient glow on active working cards.
+            </Text>
+          </Stack>
 
-          <Switch
-            label="현재 선택된 워크스페이스 은은한 강조"
-            checked={cfg.activeHighlight}
-            disabled={busy}
-            onChange={(checked) => void updateConfig({ activeHighlight: checked })}
-          />
+          <Stack gap="none">
+            <Switch
+              label="현재 선택된 워크스페이스 은은한 강조"
+              checked={cfg.activeHighlight}
+              disabled={busy}
+              onChange={(checked) => void updateConfig({ activeHighlight: checked })}
+            />
+            <Text size="xs" muted>
+              Subtle highlight border on the selected workspace.
+            </Text>
+          </Stack>
         </Stack>
       </Card>
 
-      <Card title="연결선 옵션 (A · B · C)" description="원하는 연결선만 따로 켜고 끌 수 있습니다.">
+      <Card
+        title="연결선 옵션 (A · B · C) · Connector Lines"
+        description="원하는 연결선만 따로 켜고 끌 수 있습니다. · Toggle each live connector independently."
+      >
         <Stack gap="sm">
-          <Switch
-            label="A · 봇 ↔ 워커 직각 연결선"
-            checked={cfg.lineBotWorker}
-            disabled={busy}
-            onChange={(checked) => void updateConfig({ lineBotWorker: checked })}
-          />
+          <Stack gap="none">
+            <Switch
+              label="A · 봇 ↔ 워커 직각 연결선"
+              checked={cfg.lineBotWorker}
+              disabled={busy}
+              onChange={(checked) => void updateConfig({ lineBotWorker: checked })}
+            />
+            <Text size="xs" muted>
+              90-degree bracket linking a bot to its running workspace.
+            </Text>
+          </Stack>
 
-          <Switch
-            label="B · 부모 ↔ 자식 트리 L자 흐름선"
-            checked={cfg.lineTree}
-            disabled={busy}
-            onChange={(checked) => void updateConfig({ lineTree: checked })}
-          />
+          <Stack gap="none">
+            <Switch
+              label="B · 부모 ↔ 자식 트리 L자 흐름선"
+              checked={cfg.lineTree}
+              disabled={busy}
+              onChange={(checked) => void updateConfig({ lineTree: checked })}
+            />
+            <Text size="xs" muted>
+              Animated gradient flow along parent-child tree rails.
+            </Text>
+          </Stack>
 
-          <Switch
-            label="C · 사이드바 ↔ 메인창 브리지선"
-            checked={cfg.lineMainBridge}
-            disabled={busy}
-            onChange={(checked) => void updateConfig({ lineMainBridge: checked })}
-          />
+          <Stack gap="none">
+            <Switch
+              label="C · 사이드바 ↔ 메인창 브리지선"
+              checked={cfg.lineMainBridge}
+              disabled={busy}
+              onChange={(checked) => void updateConfig({ lineMainBridge: checked })}
+            />
+            <Text size="xs" muted>
+              Live neon bridge from active rows to the main pane edge.
+            </Text>
+          </Stack>
         </Stack>
       </Card>
 
-      <Collapsible title="안내 및 고급 경로 설정" description="원본 백업 · 업데이트 시 주의사항">
+      <Collapsible
+        title="안내 및 고급 경로 설정 · Info & Custom Path"
+        description="원본 백업 · 업데이트 주의 · Backup & update notes"
+      >
         <Stack gap="sm">
           <Text size="xs" muted>
             적용 시 Orca의 index.html 원본을 index.html.wg-original로 백업한 뒤 별도 스타일(wg.css)과 연결선 스크립트(wg.js)만 연결합니다. App-*.css 원본은 건드리지 않습니다.
+          </Text>
+          <Text size="xs" muted>
+            Backs up index.html to index.html.wg-original and leaves App-*.css untouched. Click Revert before updating Orca or uninstalling.
           </Text>
           <Text size="xs" muted>
             Orca 업데이트나 플러그인 제거 전에는 원복(Revert)을 눌러 두는 것을 권장합니다.
@@ -272,14 +315,14 @@ export default function Panel() {
           {status?.indexPath ? (
             <Stack gap="xs">
               <Text size="xs" weight="medium">
-                감지된 Orca index.html
+                감지된 Orca index.html · Detected index.html
               </Text>
               <Code block>{status.indexPath}</Code>
             </Stack>
           ) : null}
           <Field
-            label="Orca 설치 폴더 (비워 두면 자동 탐지)"
-            description="기본 설치 경로가 다를 때만 입력하세요."
+            label="Orca 설치 폴더 · Custom Orca Install Folder"
+            description="기본 설치 경로가 다를 때만 입력하세요. · Leave blank for auto-detect."
           >
             <Input
               label="Orca 설치 폴더"

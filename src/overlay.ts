@@ -11,7 +11,7 @@ import { WORKING_INNER } from './css'
  */
 export function buildOverlayScript(): string {
   const workingSelector = JSON.stringify(WORKING_INNER)
-  return `/* Workspace Glow SVG Connector Overlay (workspace-glow v0.2.2) */
+  return `/* Workspace Glow SVG Connector Overlay (workspace-glow v0.2.3) */
 (function () {
   if (window.__wgConnectorInit) return;
   window.__wgConnectorInit = true;
