@@ -1,5 +1,19 @@
 export type PresetId = 'aurora' | 'gold' | 'emerald'
 export type IntensityId = 'soft' | 'normal' | 'vivid'
+export type StatusNoteCode =
+  | 'not_installed'
+  | 'applied'
+  | 'needs_upgrade'
+  | 'cleared_by_update'
+  | 'not_applied'
+  | 'reapplied'
+  | 'upgraded'
+  | 'applied_fresh'
+  | 'saved_live'
+  | 'saved_needs_upgrade'
+  | 'saved_not_applied'
+  | 'already_original'
+  | 'reverted'
 
 export interface GlowConfig {
   preset: PresetId
@@ -24,6 +38,7 @@ export interface GlowStatus {
   scriptPath: string
   config: GlowConfig
   note: string
+  noteCode?: StatusNoteCode
   needsReload: boolean
 }
 

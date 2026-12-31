@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { buildGlowCss } from './css'
 import { buildOverlayScript } from './overlay'
-import type { GlowConfig, GlowStatus } from './protocol'
+import type { GlowConfig, GlowStatus, StatusNoteCode } from './protocol'
 
 export const INDEX_SENTINEL =
   '<!-- CSP is relaxed during development; electron-vite injects a stricter policy for production builds -->'
@@ -260,6 +260,7 @@ export function inspectGlowStatus(config: GlowConfig, env: PatchEnv = {}): GlowS
       scriptPath,
       config,
       note: 'Orca 설치 폴더를 찾지 못했습니다. 아래 고급 설정에 Orca 설치 경로를 입력해 주세요.',
+      noteCode: 'not_installed',
       needsReload: false
     }
   }
@@ -271,6 +272,14 @@ export function inspectGlowStatus(config: GlowConfig, env: PatchEnv = {}): GlowS
   const cssApplied = raw.includes(cssTag)
   const scriptApplied = raw.includes(scriptTag)
   const applied = cssApplied && scriptApplied
+
+  const noteCode: StatusNoteCode = applied
+    ? 'applied'
+    : cssApplied && !scriptApplied
+      ? 'needs_upgrade'
+      : backupExists
+        ? 'cleared_by_update'
+        : 'not_applied'
 
   const note = applied
     ? '적용되어 있습니다 (스타일 + 연결선 + 실시간 반영). 옵션 변경 시 약 1초 안에 바로 적용됩니다.'
@@ -292,6 +301,7 @@ export function inspectGlowStatus(config: GlowConfig, env: PatchEnv = {}): GlowS
     scriptPath,
     config,
     note,
+    noteCode,
     needsReload: false
   }
 }
@@ -311,6 +321,7 @@ export function applyGlowPatch(config: GlowConfig, env: PatchEnv = {}): GlowStat
     return {
       ...inspectGlowStatus(config, env),
       note: '스타일과 연결선 설정을 갱신했습니다. 약 1초 안에 실시간 반영됩니다(최초 1회 재시작 후).',
+      noteCode: 'reapplied',
       needsReload: false
     }
   }
@@ -330,6 +341,7 @@ export function applyGlowPatch(config: GlowConfig, env: PatchEnv = {}): GlowStat
     return {
       ...inspectGlowStatus(config, env),
       note: '연결선 오버레이(A·B·C)까지 업그레이드 완료! Orca를 재시작하면 연결선이 활성화됩니다.',
+      noteCode: 'upgraded',
       needsReload: true
     }
   }
@@ -341,6 +353,7 @@ export function applyGlowPatch(config: GlowConfig, env: PatchEnv = {}): GlowStat
   return {
     ...inspectGlowStatus(config, env),
     note: '적용 완료! 원본 index.html을 백업했습니다. Orca를 재시작하면 반짝임과 연결선이 켜집니다.',
+    noteCode: 'applied_fresh',
     needsReload: true
   }
 }
@@ -348,6 +361,12 @@ export function applyGlowPatch(config: GlowConfig, env: PatchEnv = {}): GlowStat
 export function saveGlowStyleOnly(config: GlowConfig, env: PatchEnv = {}): GlowStatus {
   writeGlowAssets(config, env)
   const status = inspectGlowStatus(config, env)
+  const noteCode: StatusNoteCode =
+    status.applied && status.scriptApplied
+      ? 'saved_live'
+      : status.applied && !status.scriptApplied
+        ? 'saved_needs_upgrade'
+        : 'saved_not_applied'
   return {
     ...status,
     note: status.applied && status.scriptApplied
@@ -355,6 +374,7 @@ export function saveGlowStyleOnly(config: GlowConfig, env: PatchEnv = {}): GlowS
       : status.applied && !status.scriptApplied
         ? '설정을 저장했습니다. 연결선과 실시간 반영을 켜려면 「연결선 포함 재적용」을 한 번 눌러 주세요.'
         : '설정을 저장했습니다. 적용 버튼을 누르면 Orca에 연결됩니다.',
+    noteCode,
     needsReload: false
   }
 }
@@ -376,6 +396,7 @@ export function revertGlowPatch(config: GlowConfig, env: PatchEnv = {}): GlowSta
     return {
       ...inspectGlowStatus(config, env),
       note: '이미 원본 상태입니다. (불필요한 백업이 있었다면 정리했습니다.)',
+      noteCode: 'already_original',
       needsReload: false
     }
   }
@@ -395,6 +416,7 @@ export function revertGlowPatch(config: GlowConfig, env: PatchEnv = {}): GlowSta
   return {
     ...inspectGlowStatus(config, env),
     note: '원본 index.html로 완전히 되돌렸습니다. Orca를 재시작하면 원래대로 돌아갑니다.',
+    noteCode: 'reverted',
     needsReload: true
   }
 }

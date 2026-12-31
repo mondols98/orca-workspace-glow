@@ -15,11 +15,12 @@ function makeStatus(applied: boolean, scriptApplied: boolean, config: GlowConfig
     scriptPath: 'C:\\Users\\demo\\.orca\\wg.js',
     config,
     note: applied ? '적용 완료' : '아직 적용되지 않았습니다.',
+    noteCode: applied ? 'applied' : 'not_applied',
     needsReload: false
   }
 }
 
-test('panel renders status, applies, reverts, and toggles line options via worker requests', async () => {
+test('panel renders status, switches language EN/KR, applies, reverts, and toggles options', async () => {
   let state = makeStatus(false, false)
   const host = mockHost({
     requests: {
@@ -40,19 +41,28 @@ test('panel renders status, applies, reverts, and toggles line options via worke
   })
 
   const view = await mount(panel, { host })
-  assert.equal(view.find({ role: 'status' })?.text, '미적용')
+  // Default mockHost locale is English
+  assert.equal(view.find({ role: 'status' })?.text, 'Not applied')
 
-  await view.press({ text: '적용 (Apply)' })
-  assert.equal(view.find({ role: 'status' })?.text, '적용됨')
+  await view.press({ text: 'Apply' })
+  assert.equal(view.find({ role: 'status' })?.text, 'Applied')
 
-  await view.press({ text: '골드·오렌지' })
+  await view.press({ text: 'Gold' })
   assert.equal(state.config.preset, 'gold')
+
+  // Switch to Korean
+  await view.press({ text: '한국어' })
+  assert.equal(view.find({ role: 'status' })?.text, '적용됨')
 
   await view.press({ text: '원복 (Revert)' })
   assert.equal(view.find({ role: 'status' })?.text, '미적용')
 
   await view.post('glow.changed', makeStatus(true, true, { ...DEFAULT_CONFIG, preset: 'gold' }))
   assert.equal(view.find({ role: 'status' })?.text, '적용됨')
+
+  // Switch back to English
+  await view.press({ text: 'EN' })
+  assert.equal(view.find({ role: 'status' })?.text, 'Applied')
 
   assert.deepEqual(view.errors, [])
   assert.deepEqual(view.refusals, [])

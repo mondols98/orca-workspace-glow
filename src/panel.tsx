@@ -5,6 +5,7 @@ import {
   Card,
   Code,
   Collapsible,
+  env,
   Field,
   Grid,
   Heading,
@@ -24,25 +25,218 @@ import {
   type GlowConfig,
   type GlowStatus,
   type IntensityId,
-  type PresetId
+  type PresetId,
+  type StatusNoteCode
 } from './protocol'
+
+type Lang = 'ko' | 'en'
 
 const statusAtom = atom<GlowStatus | null>(null)
 const configAtom = atom<GlowConfig>('glow-config', { ...DEFAULT_CONFIG })
+const langAtom = atom<Lang | null>('glow-lang', null, { persist: 'plugin' })
 const busyAtom = atom(false)
 const errorAtom = atom<string | null>(null)
 
-const PRESET_OPTIONS: ReadonlyArray<{ value: PresetId; label: string; desc: string }> = [
-  { value: 'aurora', label: '오로라', desc: 'Aurora · 보라·파랑·청록' },
-  { value: 'gold', label: '골드·오렌지', desc: 'Gold · 앰버·골드·코랄' },
-  { value: 'emerald', label: '에메랄드', desc: 'Emerald · 민트·시안·그린' }
-]
+function detectDefaultLang(): Lang {
+  const locale = (env?.locale || '').toLowerCase()
+  return locale.startsWith('ko') ? 'ko' : 'en'
+}
 
-const INTENSITY_OPTIONS: ReadonlyArray<{ value: IntensityId; label: string }> = [
-  { value: 'soft', label: '은은하게' },
-  { value: 'normal', label: '보통' },
-  { value: 'vivid', label: '선명하게' }
-]
+interface Copy {
+  switchLangLabel: string
+  checkingNote: string
+  errorPrefix: string
+  badges: {
+    checking: string
+    pathNeeded: string
+    applied: string
+    upgradeNeeded: string
+    notApplied: string
+  }
+  buttons: {
+    apply: string
+    reapply: string
+    reapplyUpgrade: string
+    revert: string
+    refresh: string
+  }
+  styleCard: {
+    title: string
+    desc: string
+    presetLabel: string
+    intensityLabel: string
+    workingGlow: string
+    activeHighlight: string
+  }
+  presets: ReadonlyArray<{ value: PresetId; label: string; desc: string }>
+  intensities: ReadonlyArray<{ value: IntensityId; label: string }>
+  linesCard: {
+    title: string
+    desc: string
+    lineA: string
+    lineB: string
+    lineC: string
+  }
+  info: {
+    title: string
+    desc: string
+    backup: string
+    updateTip: string
+    detectedIndex: string
+    customDirLabel: string
+    customDirDesc: string
+    customDirPlaceholder: string
+    customDirInputLabel: string
+  }
+  notes: Record<StatusNoteCode, string>
+}
+
+const COPY: Record<Lang, Copy> = {
+  ko: {
+    switchLangLabel: 'EN',
+    checkingNote: 'Orca 설치 상태를 확인하는 중입니다...',
+    errorPrefix: '오류',
+    badges: {
+      checking: '확인 중',
+      pathNeeded: '경로 필요',
+      applied: '적용됨',
+      upgradeNeeded: '업그레이드 필요',
+      notApplied: '미적용'
+    },
+    buttons: {
+      apply: '적용 (Apply)',
+      reapply: '스타일 재적용',
+      reapplyUpgrade: '연결선 포함 재적용',
+      revert: '원복 (Revert)',
+      refresh: '상태 확인'
+    },
+    styleCard: {
+      title: '반짝임 스타일',
+      desc: '적용된 상태에서는 옵션 변경이 실시간 반영됩니다.',
+      presetLabel: '색상 프리셋',
+      intensityLabel: '반짝임 강도',
+      workingGlow: '일하는 워크스페이스 그라데이션 반짝임',
+      activeHighlight: '현재 선택된 워크스페이스 은은한 강조'
+    },
+    presets: [
+      { value: 'aurora', label: '오로라', desc: '보라 · 파랑 · 청록' },
+      { value: 'gold', label: '골드·오렌지', desc: '앰버 · 골드 · 코랄' },
+      { value: 'emerald', label: '에메랄드', desc: '민트 · 시안 · 그린' }
+    ],
+    intensities: [
+      { value: 'soft', label: '은은하게' },
+      { value: 'normal', label: '보통' },
+      { value: 'vivid', label: '선명하게' }
+    ],
+    linesCard: {
+      title: '연결선 옵션 (A · B · C)',
+      desc: '원하는 연결선만 따로 켜고 끌 수 있습니다.',
+      lineA: 'A · 봇 ↔ 워커 직각 연결선',
+      lineB: 'B · 부모 ↔ 자식 트리 L자 흐름선',
+      lineC: 'C · 사이드바 ↔ 메인창 브리지선'
+    },
+    info: {
+      title: '안내 및 고급 경로 설정',
+      desc: '원본 백업 · 업데이트 시 주의사항',
+      backup:
+        '적용 시 Orca의 index.html 원본을 index.html.wg-original로 백업한 뒤 별도 스타일(wg.css)과 연결선 스크립트(wg.js)만 연결합니다. App-*.css 원본은 건드리지 않습니다.',
+      updateTip: 'Orca 업데이트나 플러그인 제거 전에는 원복(Revert)을 눌러 두는 것을 권장합니다.',
+      detectedIndex: '감지된 Orca index.html',
+      customDirLabel: 'Orca 설치 폴더 (비워 두면 자동 탐지)',
+      customDirDesc: '기본 설치 경로가 다를 때만 입력하세요.',
+      customDirPlaceholder: '자동 탐지 (%LOCALAPPDATA%\\Programs\\Orca)',
+      customDirInputLabel: 'Orca 설치 폴더'
+    },
+    notes: {
+      not_installed: 'Orca 설치 폴더를 찾지 못했습니다. 아래 고급 설정에 Orca 설치 경로를 입력해 주세요.',
+      applied: '적용되어 있습니다 (스타일 + 연결선 + 실시간 반영). 옵션 변경 시 바로 반영됩니다.',
+      needs_upgrade:
+        '이전 버전(스타일만 적용) 상태입니다. 「연결선 포함 재적용」을 누른 뒤 Orca를 재시작하면 연결선이 활성화됩니다.',
+      cleared_by_update: 'Orca가 업데이트되어 패치가 풀린 상태입니다. 다시 적용을 누르면 복구됩니다.',
+      not_applied: '아직 적용되지 않았습니다. 적용 버튼을 누르면 원본을 백업한 뒤 연결합니다.',
+      reapplied: '스타일과 연결선 설정을 갱신했습니다. 최초 1회 재시작 이후에는 실시간 반영됩니다.',
+      upgraded: '연결선 오버레이(A·B·C)까지 업그레이드 완료! Orca를 재시작하면 연결선이 활성화됩니다.',
+      applied_fresh: '적용 완료! 원본 index.html을 백업했습니다. Orca를 재시작하면 반짝임과 연결선이 켜집니다.',
+      saved_live: '설정을 저장했습니다! 재시작 없이 곧바로 반영됩니다.',
+      saved_needs_upgrade:
+        '설정을 저장했습니다. 연결선과 실시간 반영을 켜려면 「연결선 포함 재적용」을 한 번 눌러 주세요.',
+      saved_not_applied: '설정을 저장했습니다. 적용 버튼을 누르면 Orca에 연결됩니다.',
+      already_original: '이미 원본 상태입니다. (불필요한 백업이 있었다면 정리했습니다.)',
+      reverted: '원본 index.html로 완전히 되돌렸습니다. Orca를 재시작하면 원래대로 돌아갑니다.'
+    }
+  },
+  en: {
+    switchLangLabel: '한국어',
+    checkingNote: 'Checking Orca installation...',
+    errorPrefix: 'Error',
+    badges: {
+      checking: 'Checking',
+      pathNeeded: 'Path needed',
+      applied: 'Applied',
+      upgradeNeeded: 'Upgrade needed',
+      notApplied: 'Not applied'
+    },
+    buttons: {
+      apply: 'Apply',
+      reapply: 'Re-apply',
+      reapplyUpgrade: 'Re-apply + Lines',
+      revert: 'Revert',
+      refresh: 'Refresh'
+    },
+    styleCard: {
+      title: 'Glow Style',
+      desc: 'Live-updates without restart once applied.',
+      presetLabel: 'Color Preset',
+      intensityLabel: 'Glow Intensity',
+      workingGlow: 'Animated gradient glow on working cards',
+      activeHighlight: 'Subtle highlight on the selected workspace'
+    },
+    presets: [
+      { value: 'aurora', label: 'Aurora', desc: 'Violet · Sky · Teal' },
+      { value: 'gold', label: 'Gold', desc: 'Amber · Gold · Coral' },
+      { value: 'emerald', label: 'Emerald', desc: 'Mint · Cyan · Green' }
+    ],
+    intensities: [
+      { value: 'soft', label: 'Soft' },
+      { value: 'normal', label: 'Normal' },
+      { value: 'vivid', label: 'Vivid' }
+    ],
+    linesCard: {
+      title: 'Connector Lines (A · B · C)',
+      desc: 'Toggle each live connector independently.',
+      lineA: 'A · Bot ↔ Workspace 90° bracket',
+      lineB: 'B · Parent ↔ Child tree flow line',
+      lineC: 'C · Sidebar ↔ Main-pane bridge'
+    },
+    info: {
+      title: 'Info & Custom Path',
+      desc: 'Backup & update notes',
+      backup:
+        'Backs up index.html to index.html.wg-original and links standalone wg.css and wg.js files. App-*.css is never modified.',
+      updateTip: 'Click Revert and restart before updating Orca or uninstalling this plugin.',
+      detectedIndex: 'Detected Orca index.html',
+      customDirLabel: 'Orca install folder (leave blank to auto-detect)',
+      customDirDesc: 'Only set this if Orca is installed in a custom location.',
+      customDirPlaceholder: 'Auto-detect (%LOCALAPPDATA%\\Programs\\Orca)',
+      customDirInputLabel: 'Orca install folder'
+    },
+    notes: {
+      not_installed: 'Could not find the Orca install folder. Enter the path under Info & Custom Path below.',
+      applied: 'Applied (glow + connector lines + live sync). Style changes update live.',
+      needs_upgrade: 'Upgrading from CSS-only mode. Click Re-apply + Lines and restart Orca once.',
+      cleared_by_update: 'Orca updated and reset index.html. Click Apply to re-enable.',
+      not_applied: 'Not applied yet. Click Apply to back up index.html and enable.',
+      reapplied: 'Updated glow & connector assets. Changes apply live after the initial restart.',
+      upgraded: 'Upgraded with connector lines (A·B·C)! Restart Orca once to activate.',
+      applied_fresh: 'Applied! Backed up original index.html. Restart Orca once to activate.',
+      saved_live: 'Settings saved! Updating live without restart.',
+      saved_needs_upgrade: 'Settings saved. Click Re-apply + Lines once to enable connectors and live sync.',
+      saved_not_applied: 'Settings saved. Click Apply to connect to Orca.',
+      already_original: 'Already clean (removed any stale backup).',
+      reverted: 'Restored original index.html. Restart Orca to return to default.'
+    }
+  }
+}
 
 function applySnapshot(next: GlowStatus): void {
   set(statusAtom, next)
@@ -96,6 +290,8 @@ export function setup(ctx: PanelContext): void {
 export default function Panel() {
   const status = read(statusAtom)
   const cfg = read(configAtom)
+  const lang: Lang = read(langAtom) ?? detectDefaultLang()
+  const t = COPY[lang]
   const busy = read(busyAtom)
   const error = read(errorAtom)
 
@@ -113,37 +309,53 @@ export default function Panel() {
           : 'neutral'
 
   const badgeText = !status
-    ? '확인 중'
+    ? t.badges.checking
     : !status.installed
-      ? '경로 필요'
+      ? t.badges.pathNeeded
       : fullyApplied
-        ? '적용됨'
+        ? t.badges.applied
         : needsUpgrade
-          ? '업그레이드 필요'
-          : '미적용'
+          ? t.badges.upgradeNeeded
+          : t.badges.notApplied
 
-  const activePreset = PRESET_OPTIONS.find((p) => p.value === cfg.preset) ?? PRESET_OPTIONS[0]
+  const activePreset = t.presets.find((p) => p.value === cfg.preset) ?? t.presets[0]
 
   const applyLabel = fullyApplied
-    ? '스타일 재적용 (Re-apply)'
+    ? t.buttons.reapply
     : needsUpgrade
-      ? '연결선 포함 재적용 (Re-apply)'
-      : '적용 (Apply)'
+      ? t.buttons.reapplyUpgrade
+      : t.buttons.apply
+
+  const statusNote = !status
+    ? t.checkingNote
+    : status.noteCode && t.notes[status.noteCode]
+      ? t.notes[status.noteCode]
+      : status.note
 
   return (
     <Stack gap="md">
       <Row justify="between" align="center">
         <Heading level={2}>Workspace Glow</Heading>
-        <Badge tone={badgeTone}>{badgeText}</Badge>
+        <Row gap="xs" align="center">
+          <Button
+            size="xs"
+            variant="ghost"
+            icon="globe"
+            onPress={() => set(langAtom, lang === 'ko' ? 'en' : 'ko')}
+          >
+            {t.switchLangLabel}
+          </Button>
+          <Badge tone={badgeTone}>{badgeText}</Badge>
+        </Row>
       </Row>
 
       <Text size="sm" muted>
-        {status?.note ?? 'Orca 설치 상태를 확인하는 중입니다...'}
+        {statusNote}
       </Text>
 
       {error ? (
         <Text size="sm" tone="danger">
-          오류: {error}
+          {t.errorPrefix}: {error}
         </Text>
       ) : null}
 
@@ -164,29 +376,26 @@ export default function Panel() {
           disabled={busy || !status?.applied}
           onPress={handleRevert}
         >
-          원복 (Revert)
+          {t.buttons.revert}
         </Button>
         <Button variant="ghost" size="sm" icon="search" disabled={busy} onPress={refreshStatus}>
-          상태 확인 (Status)
+          {t.buttons.refresh}
         </Button>
       </Row>
 
-      <Card
-        title="반짝임 스타일 · Glow Style"
-        description="적용 후에는 옵션 변경이 실시간 반영됩니다. · Live-updates without restart once applied."
-      >
+      <Card title={t.styleCard.title} description={t.styleCard.desc}>
         <Stack gap="md">
           <Stack gap="xs">
             <Row justify="between" align="center">
               <Text size="xs" weight="semibold">
-                색상 프리셋 · Color Preset
+                {t.styleCard.presetLabel}
               </Text>
               <Text size="xs" muted>
                 {activePreset.desc}
               </Text>
             </Row>
             <Grid columns={3} gap="xs">
-              {PRESET_OPTIONS.map((opt) => (
+              {t.presets.map((opt) => (
                 <Button
                   key={opt.value}
                   size="sm"
@@ -199,17 +408,14 @@ export default function Panel() {
                 </Button>
               ))}
             </Grid>
-            <Text size="xs" muted>
-              Aurora · Gold &amp; Orange · Emerald
-            </Text>
           </Stack>
 
           <Stack gap="xs">
             <Text size="xs" weight="semibold">
-              반짝임 강도 · Glow Intensity
+              {t.styleCard.intensityLabel}
             </Text>
             <Grid columns={3} gap="xs">
-              {INTENSITY_OPTIONS.map((opt) => (
+              {t.intensities.map((opt) => (
                 <Button
                   key={opt.value}
                   size="sm"
@@ -222,112 +428,72 @@ export default function Panel() {
                 </Button>
               ))}
             </Grid>
-            <Text size="xs" muted>
-              Soft · Normal · Vivid
-            </Text>
           </Stack>
 
           <Separator />
 
-          <Stack gap="none">
-            <Switch
-              label="일하는 워크스페이스 그라데이션 반짝임"
-              checked={cfg.workingGlow}
-              disabled={busy}
-              onChange={(checked) => void updateConfig({ workingGlow: checked })}
-            />
-            <Text size="xs" muted>
-              Animated gradient glow on active working cards.
-            </Text>
-          </Stack>
+          <Switch
+            label={t.styleCard.workingGlow}
+            checked={cfg.workingGlow}
+            disabled={busy}
+            onChange={(checked) => void updateConfig({ workingGlow: checked })}
+          />
 
-          <Stack gap="none">
-            <Switch
-              label="현재 선택된 워크스페이스 은은한 강조"
-              checked={cfg.activeHighlight}
-              disabled={busy}
-              onChange={(checked) => void updateConfig({ activeHighlight: checked })}
-            />
-            <Text size="xs" muted>
-              Subtle highlight border on the selected workspace.
-            </Text>
-          </Stack>
+          <Switch
+            label={t.styleCard.activeHighlight}
+            checked={cfg.activeHighlight}
+            disabled={busy}
+            onChange={(checked) => void updateConfig({ activeHighlight: checked })}
+          />
         </Stack>
       </Card>
 
-      <Card
-        title="연결선 옵션 (A · B · C) · Connector Lines"
-        description="원하는 연결선만 따로 켜고 끌 수 있습니다. · Toggle each live connector independently."
-      >
+      <Card title={t.linesCard.title} description={t.linesCard.desc}>
         <Stack gap="sm">
-          <Stack gap="none">
-            <Switch
-              label="A · 봇 ↔ 워커 직각 연결선"
-              checked={cfg.lineBotWorker}
-              disabled={busy}
-              onChange={(checked) => void updateConfig({ lineBotWorker: checked })}
-            />
-            <Text size="xs" muted>
-              90-degree bracket linking a bot to its running workspace.
-            </Text>
-          </Stack>
+          <Switch
+            label={t.linesCard.lineA}
+            checked={cfg.lineBotWorker}
+            disabled={busy}
+            onChange={(checked) => void updateConfig({ lineBotWorker: checked })}
+          />
 
-          <Stack gap="none">
-            <Switch
-              label="B · 부모 ↔ 자식 트리 L자 흐름선"
-              checked={cfg.lineTree}
-              disabled={busy}
-              onChange={(checked) => void updateConfig({ lineTree: checked })}
-            />
-            <Text size="xs" muted>
-              Animated gradient flow along parent-child tree rails.
-            </Text>
-          </Stack>
+          <Switch
+            label={t.linesCard.lineB}
+            checked={cfg.lineTree}
+            disabled={busy}
+            onChange={(checked) => void updateConfig({ lineTree: checked })}
+          />
 
-          <Stack gap="none">
-            <Switch
-              label="C · 사이드바 ↔ 메인창 브리지선"
-              checked={cfg.lineMainBridge}
-              disabled={busy}
-              onChange={(checked) => void updateConfig({ lineMainBridge: checked })}
-            />
-            <Text size="xs" muted>
-              Live neon bridge from active rows to the main pane edge.
-            </Text>
-          </Stack>
+          <Switch
+            label={t.linesCard.lineC}
+            checked={cfg.lineMainBridge}
+            disabled={busy}
+            onChange={(checked) => void updateConfig({ lineMainBridge: checked })}
+          />
         </Stack>
       </Card>
 
-      <Collapsible
-        title="안내 및 고급 경로 설정 · Info & Custom Path"
-        description="원본 백업 · 업데이트 주의 · Backup & update notes"
-      >
+      <Collapsible title={t.info.title} description={t.info.desc}>
         <Stack gap="sm">
           <Text size="xs" muted>
-            적용 시 Orca의 index.html 원본을 index.html.wg-original로 백업한 뒤 별도 스타일(wg.css)과 연결선 스크립트(wg.js)만 연결합니다. App-*.css 원본은 건드리지 않습니다.
+            {t.info.backup}
           </Text>
           <Text size="xs" muted>
-            Backs up index.html to index.html.wg-original and leaves App-*.css untouched. Click Revert before updating Orca or uninstalling.
-          </Text>
-          <Text size="xs" muted>
-            Orca 업데이트나 플러그인 제거 전에는 원복(Revert)을 눌러 두는 것을 권장합니다.
+            {t.info.updateTip}
           </Text>
           {status?.indexPath ? (
             <Stack gap="xs">
               <Text size="xs" weight="medium">
-                감지된 Orca index.html · Detected index.html
+                {t.info.detectedIndex}
               </Text>
               <Code block>{status.indexPath}</Code>
             </Stack>
           ) : null}
-          <Field
-            label="Orca 설치 폴더 · Custom Orca Install Folder"
-            description="기본 설치 경로가 다를 때만 입력하세요. · Leave blank for auto-detect."
-          >
+          <Field label={t.info.customDirLabel} description={t.info.customDirDesc}>
             <Input
-              label="Orca 설치 폴더"
+              label={t.info.customDirInputLabel}
               labelHidden
-              placeholder="자동 탐지 (%LOCALAPPDATA%\\Programs\\Orca)"
+              placeholder={t.info.customDirPlaceholder}
               value={cfg.customOrcaDir ?? ''}
               disabled={busy}
               onChange={(value) =>
