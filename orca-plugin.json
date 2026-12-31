@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "workspace-glow",
   "name": "Workspace Glow",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Animated gradient glow and live connector lines (orthogonal bot-to-workspace, lineage rails, and main-pane bridges) for working Orca workspaces on Windows and macOS.",
   "repository": "https://github.com/mondols98/orca-workspace-glow",
   "homepage": "https://github.com/mondols98/orca-workspace-glow",

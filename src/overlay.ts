@@ -11,7 +11,7 @@ import { WORKING_INNER } from './css'
  */
 export function buildOverlayScript(): string {
   const workingSelector = JSON.stringify(WORKING_INNER)
-  return `/* Workspace Glow SVG Connector Overlay (local.workspace-glow v0.2.3) */
+  return `/* Workspace Glow SVG Connector Overlay (workspace-glow v0.2.2) */
 (function () {
   if (window.__wgConnectorInit) return;
   window.__wgConnectorInit = true;
@@ -23,6 +23,7 @@ export function buildOverlayScript(): string {
 
   var svg = null;
   var grad = null;
+  var clipRect = null;
   var layer = null;
   var stop1 = null;
   var stop2 = null;
@@ -59,9 +60,17 @@ export function buildOverlayScript(): string {
     grad.appendChild(stop2);
     grad.appendChild(stop3);
     defs.appendChild(grad);
+
+    var clip = document.createElementNS(NS, 'clipPath');
+    clip.id = 'wg-sb-clip';
+    clipRect = document.createElementNS(NS, 'rect');
+    clip.appendChild(clipRect);
+    defs.appendChild(clip);
+
     svg.appendChild(defs);
 
     layer = document.createElementNS(NS, 'g');
+    layer.setAttribute('clip-path', 'url(#wg-sb-clip)');
     svg.appendChild(layer);
     document.body.appendChild(svg);
     return svg;
@@ -110,7 +119,7 @@ export function buildOverlayScript(): string {
       var cur = sp.parentElement;
       while (cur && cur !== card) {
         var r = cur.getBoundingClientRect();
-        if (r.height >= 18 && r.height <= 44 && r.width >= cardRect.width * 0.45 && isVisibleRect(r, sbRect)) {
+        if (r.height >= 18 && r.height <= 56 && r.width >= cardRect.width * 0.45 && isVisibleRect(r, sbRect)) {
           if (!seenEls.has(cur)) {
             seenEls.add(cur);
             var midY = r.top + r.height / 2;
@@ -179,10 +188,10 @@ export function buildOverlayScript(): string {
     for (var i = 0; i < prev.length; i++) prev[i].classList.remove('wg-source-pinned');
   }
 
-  function renderPlan(plan, cfg, gradBox) {
+  function renderPlan(plan, cfg, gradBox, clipBox) {
     var sig = JSON.stringify({
       c1: cfg.c1, c2: cfg.c2, c3: cfg.c3, op: cfg.opacity, w: cfg.width,
-      gb: gradBox, plan: plan
+      gb: gradBox, cb: clipBox, plan: plan
     });
     if (sig === lastSignature) return;
     lastSignature = sig;
@@ -192,6 +201,12 @@ export function buildOverlayScript(): string {
     grad.setAttribute('y1', String(gradBox.y1));
     grad.setAttribute('x2', String(gradBox.x2));
     grad.setAttribute('y2', String(gradBox.y2));
+    if (clipRect && clipBox) {
+      clipRect.setAttribute('x', String(clipBox.x));
+      clipRect.setAttribute('y', String(clipBox.y));
+      clipRect.setAttribute('width', String(clipBox.w));
+      clipRect.setAttribute('height', String(clipBox.h));
+    }
     stop1.setAttribute('stop-color', cfg.c1);
     stop2.setAttribute('stop-color', cfg.c2);
     stop3.setAttribute('stop-color', cfg.c3);
@@ -471,12 +486,29 @@ export function buildOverlayScript(): string {
       return;
     }
 
-    renderPlan(plan, cfg, {
-      x1: Math.round(sbRect.left),
-      y1: Math.round(sbRect.top),
-      x2: Math.round(sbRect.right + 40),
-      y2: Math.round(sbRect.bottom)
-    });
+    var clipX = Math.max(0, Math.round(sbRect.left - 10));
+    var clipRight = Math.round(
+      Math.max(
+        sbRect.right + 56,
+        mainPane ? mainPane.getBoundingClientRect().left + 16 : sbRect.right + 56
+      )
+    );
+    renderPlan(
+      plan,
+      cfg,
+      {
+        x1: Math.round(sbRect.left),
+        y1: Math.round(sbRect.top),
+        x2: Math.round(sbRect.right + 40),
+        y2: Math.round(sbRect.bottom)
+      },
+      {
+        x: clipX,
+        y: Math.round(sbRect.top),
+        w: Math.max(40, clipRight - clipX),
+        h: Math.max(40, Math.round(sbRect.height))
+      }
+    );
   }
 
   function schedule() {
@@ -511,13 +543,23 @@ export function buildOverlayScript(): string {
     document.head.appendChild(next);
   }
 
+  function isRightPanelOpen() {
+    var host = document.querySelector('[data-right-sidebar-open]');
+    if (host && host.getAttribute('data-right-sidebar-open') === 'false') return false;
+    var panel = document.querySelector('[data-plugin-panel-surface], [data-right-sidebar-panel]');
+    if (!panel) return Boolean(host && host.getAttribute('data-right-sidebar-open') === 'true');
+    var r = panel.getBoundingClientRect();
+    return r.width > 40 && r.height > 40;
+  }
+
   function startLiveStyleSync() {
     var baseUrl = resolveBaseUrl();
     if (!baseUrl) return;
     currentCssLink = document.querySelector('link[rel="stylesheet"][href*="wg.css"]');
 
-    function checkVer() {
+    function checkVer(force) {
       if (checkingVer || document.visibilityState !== 'visible' || !document.head) return;
+      if (!force && !isRightPanelOpen()) return;
       checkingVer = true;
       var s = document.createElement('script');
       s.async = true;
@@ -540,10 +582,11 @@ export function buildOverlayScript(): string {
       document.head.appendChild(s);
     }
 
-    checkVer();
-    setInterval(checkVer, 1000);
-    window.addEventListener('focus', checkVer, { passive: true });
-    document.addEventListener('visibilitychange', checkVer, { passive: true });
+    checkVer(true);
+    /* Only poll while the right sidebar panel is open; completely silent in DevTools otherwise */
+    setInterval(function () { checkVer(false); }, 1500);
+    window.addEventListener('focus', function () { checkVer(true); }, { passive: true });
+    document.addEventListener('visibilitychange', function () { checkVer(true); }, { passive: true });
   }
 
   function boot() {

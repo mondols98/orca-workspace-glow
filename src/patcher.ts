@@ -99,7 +99,7 @@ export function patchCssOnlyContent(original: Buffer, cssPath: string): Buffer {
     return next
   }
 
-  return replaceWithPreloadBudget(original, sentinelBuf, tagBuf, 2)
+  return replaceWithPreloadBudget(original, sentinelBuf, tagBuf, 6)
 }
 
 function replaceWithPreloadBudget(
@@ -110,14 +110,21 @@ function replaceWithPreloadBudget(
 ): Buffer {
   const html = source.toString('utf8')
   const preloadRe = /<link rel="modulepreload"[^>]*>/g
-  const preloads: Array<{ start: number; end: number }> = []
+  const allPreloads: Array<{ start: number; end: number }> = []
   let match: RegExpExecArray | null
-  while ((match = preloadRe.exec(html)) !== null && preloads.length < maxPreloads) {
+  while ((match = preloadRe.exec(html)) !== null && allPreloads.length < maxPreloads) {
     const startByte = Buffer.byteLength(html.slice(0, match.index), 'utf8')
     const endByte = startByte + Buffer.byteLength(match[0], 'utf8')
-    preloads.push({ start: startByte, end: endByte })
+    allPreloads.push({ start: startByte, end: endByte })
   }
-  if (preloads.length > 0) {
+  const preloads: Array<{ start: number; end: number }> = []
+  let acc = targetBuf.length
+  for (const p of allPreloads) {
+    preloads.push(p)
+    acc += p.end - p.start
+    if (acc >= tagBuf.length) break
+  }
+  if (preloads.length > 0 && acc >= tagBuf.length) {
     const parts: Buffer[] = []
     let cursor = 0
     let removed = 0
@@ -145,13 +152,14 @@ function replaceWithPreloadBudget(
     }
   }
   throw new Error(
-    `스타일 경로가 index.html 치환 한도(${targetBuf.length}바이트)를 넘었습니다(${tagBuf.length}바이트).`
+    `스타일 경로가 index.html 치환 한도(${acc}바이트)를 넘었습니다(${tagBuf.length}바이트).`
   )
 }
 
 /**
- * Injects the defer overlay script tag by replacing 1-2 non-essential modulepreload hints,
- * padded with spaces to keep the exact original UTF-8 byte length.
+ * Injects the defer overlay script tag by replacing only as many non-essential modulepreload hints
+ * as needed (up to 6 for long/non-ASCII Windows usernames), padded with spaces to keep the exact
+ * original UTF-8 byte length.
  */
 export function injectOverlayScript(source: Buffer, scriptPath: string): Buffer {
   const scriptTagBuf = Buffer.from(buildScriptTag(scriptPath), 'utf8')
@@ -161,7 +169,7 @@ export function injectOverlayScript(source: Buffer, scriptPath: string): Buffer 
   const preloadRe = /<link rel="modulepreload"[^>]*>/g
   const preloads: Array<{ start: number; end: number }> = []
   let match: RegExpExecArray | null
-  while ((match = preloadRe.exec(html)) !== null && preloads.length < 3) {
+  while ((match = preloadRe.exec(html)) !== null && preloads.length < 6) {
     const startByte = Buffer.byteLength(html.slice(0, match.index), 'utf8')
     const endByte = startByte + Buffer.byteLength(match[0], 'utf8')
     preloads.push({ start: startByte, end: endByte })

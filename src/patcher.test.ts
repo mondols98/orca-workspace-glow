@@ -25,6 +25,10 @@ const SAMPLE_INDEX = `<!doctype html>
     <link rel="modulepreload" crossorigin href="./assets/I18nProvider-SAMPLE2.js">
     <link rel="modulepreload" crossorigin href="./assets/crash-diagnostics-SAMPLE3.js">
     <link rel="modulepreload" crossorigin href="./assets/react-commit-cascade-observer-SAMPLE4.js">
+    <link rel="modulepreload" crossorigin href="./assets/plugin-contribution-catalog-SAMPLE5.js">
+    <link rel="modulepreload" crossorigin href="./assets/dropdown-menu-SAMPLE6.js">
+    <link rel="modulepreload" crossorigin href="./assets/dialog-SAMPLE7.js">
+    <link rel="modulepreload" crossorigin href="./assets/use-media-query-SAMPLE8.js">
     <link rel="stylesheet" href="./assets/App-test.css">
   </head>
   <body><div id="root"></div></body>
@@ -86,6 +90,9 @@ test('apply, update style, and revert restore byte-identical original index.html
     assert.ok(scriptText.includes('findRunningSubRowRects'))
     assert.ok(scriptText.includes('wg-ver.js'))
     assert.ok(scriptText.includes('activeSessionBotKey'))
+    assert.ok(scriptText.includes('wg-sb-clip'))
+    assert.ok(scriptText.includes('isRightPanelOpen'))
+    assert.doesNotThrow(() => new Function(scriptText))
     const verPath = join(dir, 'wg-ver.js')
     const ver1 = readFileSync(verPath, 'utf8')
     assert.ok(ver1.startsWith('window.__wgVer = '))
@@ -148,6 +155,17 @@ test('revert cleans stale backup safely when Orca updates overwrite index.html',
     assert.equal(reverted.backupExists, false)
     assert.ok(readFileSync(indexPath, 'utf8').includes('App-new.css'))
   })
+})
+
+test('patchIndexContent handles long Korean/space Windows paths without losing exact UTF-8 byte length', () => {
+  const original = Buffer.from(SAMPLE_INDEX, 'utf8')
+  const cssPath = join('C:', 'Users', '홍 길동 개발자 계정', '.orca', 'wg.css')
+  const scriptPath = join('C:', 'Users', '홍 길동 개발자 계정', '.orca', 'wg.js')
+  const patched = patchIndexContent(original, cssPath, scriptPath)
+  assert.equal(patched.length, original.length)
+  const text = patched.toString('utf8')
+  assert.ok(text.includes(buildStylesheetTag(cssPath)))
+  assert.ok(text.includes(buildScriptTag(scriptPath)))
 })
 
 test('buildGlowCss reflects presets and all line/glow toggle flags cleanly', () => {
