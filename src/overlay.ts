@@ -11,7 +11,7 @@ import { WORKING_INNER } from './css'
  */
 export function buildOverlayScript(): string {
   const workingSelector = JSON.stringify(WORKING_INNER)
-  return `/* Workspace Glow SVG Connector Overlay (workspace-glow v0.2.4) */
+  return `/* Workspace Glow SVG Connector Overlay (workspace-glow v0.2.5) */
 (function () {
   if (window.__wgConnectorInit) return;
   window.__wgConnectorInit = true;
@@ -82,6 +82,7 @@ export function buildOverlayScript(): string {
       c1: (cs.getPropertyValue('--wg-c1') || '#8b5cf6').trim() || '#8b5cf6',
       c2: (cs.getPropertyValue('--wg-c2') || '#38bdf8').trim() || '#38bdf8',
       c3: (cs.getPropertyValue('--wg-c3') || '#2dd4bf').trim() || '#2dd4bf',
+      tabGlow: (cs.getPropertyValue('--wg-tab-glow') || '0').trim() === '1',
       lineA: (cs.getPropertyValue('--wg-line-a') || '0').trim() === '1',
       lineC: (cs.getPropertyValue('--wg-line-c') || '0').trim() === '1',
       opacity: parseFloat((cs.getPropertyValue('--wg-line-opacity') || '0.88').trim()) || 0.88,
@@ -186,6 +187,22 @@ export function buildOverlayScript(): string {
     }
     var prev = document.querySelectorAll('.wg-source-pinned');
     for (var i = 0; i < prev.length; i++) prev[i].classList.remove('wg-source-pinned');
+    var prevTabs = document.querySelectorAll('.wg-tab-working');
+    for (var j = 0; j < prevTabs.length; j++) prevTabs[j].classList.remove('wg-tab-working');
+  }
+
+  function syncActiveBotTopTab(enabled, workingBotKey, activeBotKey) {
+    var shouldGlow = Boolean(enabled && workingBotKey && activeBotKey && workingBotKey === activeBotKey);
+    var activeTab = shouldGlow
+      ? document.querySelector('[data-tab-id][data-active="true"]')
+      : null;
+    var prevTabs = document.querySelectorAll('.wg-tab-working');
+    for (var i = 0; i < prevTabs.length; i++) {
+      if (prevTabs[i] !== activeTab) prevTabs[i].classList.remove('wg-tab-working');
+    }
+    if (activeTab && !activeTab.classList.contains('wg-tab-working')) {
+      activeTab.classList.add('wg-tab-working');
+    }
   }
 
   function renderPlan(plan, cfg, gradBox, clipBox) {
@@ -293,7 +310,7 @@ export function buildOverlayScript(): string {
     rafId = 0;
     if (!document.body) return;
     var cfg = readSettings();
-    if ((!cfg.lineA && !cfg.lineC) || hasFullscreenModal()) {
+    if ((!cfg.lineA && !cfg.lineC && !cfg.tabGlow) || hasFullscreenModal()) {
       clearOverlay();
       return;
     }
@@ -335,6 +352,19 @@ export function buildOverlayScript(): string {
           currentlyActiveBotKey = bk;
         }
       }
+    }
+
+    /* Sync active bot chat top tab glow when the open bot chat is actively replying */
+    syncActiveBotTopTab(cfg.tabGlow, currentlyWorkingBotKey, currentlyActiveBotKey);
+
+    if (!cfg.lineA && !cfg.lineC) {
+      if (lastSignature !== '') {
+        lastSignature = '';
+        if (layer) layer.textContent = '';
+      }
+      var prevOnly = document.querySelectorAll('.wg-source-pinned');
+      for (var oi = 0; oi < prevOnly.length; oi++) prevOnly[oi].classList.remove('wg-source-pinned');
+      return;
     }
 
     var workingItems = [];
@@ -596,7 +626,7 @@ export function buildOverlayScript(): string {
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ['class', 'data-worktree-card-active', 'aria-current', 'data-state']
+      attributeFilter: ['class', 'data-worktree-card-active', 'data-active', 'data-agent-activity-status', 'aria-current', 'data-state']
     });
     window.addEventListener('resize', schedule, { passive: true });
     window.addEventListener('scroll', schedule, { capture: true, passive: true });

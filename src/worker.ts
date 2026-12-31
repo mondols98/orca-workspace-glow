@@ -33,6 +33,7 @@ function normalizeConfig(raw: unknown): GlowConfig {
     preset,
     intensity,
     workingGlow: typeof obj.workingGlow === 'boolean' ? obj.workingGlow : DEFAULT_CONFIG.workingGlow,
+    tabGlow: typeof obj.tabGlow === 'boolean' ? obj.tabGlow : DEFAULT_CONFIG.tabGlow,
     activeHighlight:
       typeof obj.activeHighlight === 'boolean' ? obj.activeHighlight : DEFAULT_CONFIG.activeHighlight,
     lineBotWorker:
@@ -54,6 +55,7 @@ async function persistConfig(orca: OrcaWorkerApi, cfg: GlowConfig): Promise<Glow
     preset: clean.preset,
     intensity: clean.intensity,
     workingGlow: clean.workingGlow,
+    tabGlow: clean.tabGlow,
     activeHighlight: clean.activeHighlight,
     lineBotWorker: clean.lineBotWorker,
     lineTree: clean.lineTree,

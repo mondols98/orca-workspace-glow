@@ -106,6 +106,7 @@ export const WORKING_INNER = [
 
 const SIDEBAR_SCOPE = ':is([data-sidebar-content-shell], [data-worktree-sidebar], [data-bot-sidebar-list])'
 const CARD_TARGETS = ':is([data-worktree-card-surface], [data-bot-sidebar-chat])'
+const WORKING_TAB_TARGET = `[data-tab-id]:is([data-agent-activity-status="working"], :has([data-agent-activity-status="working"]), :has(${WORKING_INNER}), .wg-tab-working)`
 
 export function buildGlowCss(config: GlowConfig): string {
   const palette = PALETTES[config.preset] ?? PALETTES.aurora
@@ -160,6 +161,55 @@ ${SIDEBAR_SCOPE} ${CARD_TARGETS}:has(${WORKING_INNER})::before {
 `
     : '/* Working workspace glow disabled */\n'
 
+  const tabGlowBlock = config.tabGlow
+    ? `
+/* Working top tabs (both active/background workspace tabs and active replying bot tabs) */
+${WORKING_TAB_TARGET} {
+  position: relative !important;
+  isolation: isolate;
+  background-image: linear-gradient(
+    120deg,
+    rgba(${palette.glow1}, ${(level.bgAlpha * 1.05).toFixed(3)}),
+    rgba(${palette.glow2}, ${(level.bgAlpha * 1.2).toFixed(3)}),
+    rgba(${palette.glow1}, ${(level.bgAlpha * 0.75).toFixed(3)})
+  ) !important;
+  background-size: 240% 240% !important;
+  box-shadow:
+    0 0 12px -4px rgba(${palette.glow1}, ${level.shadowAlpha}),
+    inset 0 0 10px -6px rgba(${palette.glow2}, ${(level.shadowAlpha * 0.85).toFixed(3)}) !important;
+  animation:
+    wg-bg-flow ${level.speed} ease-in-out infinite,
+    wg-aura-breathe ${level.speed} ease-in-out infinite !important;
+}
+
+${WORKING_TAB_TARGET}::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: linear-gradient(
+    125deg,
+    ${palette.c1},
+    ${palette.c2},
+    ${palette.c3},
+    ${palette.c4},
+    ${palette.c1}
+  );
+  background-size: 280% 280%;
+  opacity: ${level.borderOpacity};
+  pointer-events: none;
+  z-index: 2;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: wg-border-flow ${level.speed} linear infinite;
+}
+`
+    : '/* Working top tab glow disabled */\n'
+
   const activeBlock = config.activeHighlight
     ? `
 /* Currently selected workspace subtle highlight (when not actively working) */
@@ -209,12 +259,13 @@ body:has(${SIDEBAR_SCOPE} ${CARD_TARGETS}:has(${WORKING_INNER})) [data-workspace
 `
     : '/* Main shell bridge edge disabled */\n'
 
-  return `/* Workspace Glow (local.workspace-glow) - preset=${config.preset} intensity=${config.intensity} lines=A:${config.lineBotWorker ? 1 : 0},B:${config.lineTree ? 1 : 0},C:${config.lineMainBridge ? 1 : 0} */
+  return `/* Workspace Glow (local.workspace-glow) - preset=${config.preset} intensity=${config.intensity} tab=${config.tabGlow ? 1 : 0} lines=A:${config.lineBotWorker ? 1 : 0},B:${config.lineTree ? 1 : 0},C:${config.lineMainBridge ? 1 : 0} */
 :root {
   --wg-c1: ${palette.c1};
   --wg-c2: ${palette.c2};
   --wg-c3: ${palette.c3};
   --wg-c4: ${palette.c4};
+  --wg-tab-glow: ${config.tabGlow ? 1 : 0};
   --wg-line-a: ${config.lineBotWorker ? 1 : 0};
   --wg-line-b: ${config.lineTree ? 1 : 0};
   --wg-line-c: ${config.lineMainBridge ? 1 : 0};
@@ -298,10 +349,12 @@ body:has(${SIDEBAR_SCOPE} ${CARD_TARGETS}:has(${WORKING_INNER})) [data-workspace
   position: relative;
   box-shadow: inset 0 0 0 1px rgba(${palette.activeBorder}, ${Math.min(1, level.activeBorderAlpha + 0.15).toFixed(2)}), 0 0 12px -4px rgba(${palette.glow1}, ${(level.shadowAlpha * 0.9).toFixed(3)}) !important;
 }
-${workingBlock}${activeBlock}${treeLineBlock}${mainBridgeBlock}
+${workingBlock}${tabGlowBlock}${activeBlock}${treeLineBlock}${mainBridgeBlock}
 @media (prefers-reduced-motion: reduce) {
   ${SIDEBAR_SCOPE} ${CARD_TARGETS}:has(${WORKING_INNER}),
   ${SIDEBAR_SCOPE} ${CARD_TARGETS}:has(${WORKING_INNER})::before,
+  ${WORKING_TAB_TARGET},
+  ${WORKING_TAB_TARGET}::before,
   :is([data-worktree-lineage-row], [data-worktree-lineage-guides]):has(${WORKING_INNER}) [data-worktree-lineage-guide="rail"],
   :is([data-worktree-lineage-row], [data-worktree-lineage-guides]):has(${WORKING_INNER}) [data-worktree-lineage-guide="stem"],
   #wg-connector-svg .wg-line-core {

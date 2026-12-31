@@ -66,6 +66,7 @@ interface Copy {
     presetLabel: string
     intensityLabel: string
     workingGlow: string
+    tabGlow: string
     activeHighlight: string
   }
   presets: ReadonlyArray<{ value: PresetId; label: string; desc: string }>
@@ -116,6 +117,7 @@ const COPY: Record<Lang, Copy> = {
       presetLabel: '색상 프리셋',
       intensityLabel: '반짝임 강도',
       workingGlow: '일하는 워크스페이스 그라데이션 반짝임',
+      tabGlow: '상단 동작 중인 탭 그라데이션 반짝임',
       activeHighlight: '현재 선택된 워크스페이스 은은한 강조'
     },
     presets: [
@@ -189,6 +191,7 @@ const COPY: Record<Lang, Copy> = {
       presetLabel: 'Color Preset',
       intensityLabel: 'Glow Intensity',
       workingGlow: 'Animated gradient glow on working cards',
+      tabGlow: 'Animated gradient glow on working top tabs',
       activeHighlight: 'Subtle highlight on the selected workspace'
     },
     presets: [
@@ -437,6 +440,13 @@ export default function Panel() {
             checked={cfg.workingGlow}
             disabled={busy}
             onChange={(checked) => void updateConfig({ workingGlow: checked })}
+          />
+
+          <Switch
+            label={t.styleCard.tabGlow}
+            checked={cfg.tabGlow}
+            disabled={busy}
+            onChange={(checked) => void updateConfig({ tabGlow: checked })}
           />
 
           <Switch

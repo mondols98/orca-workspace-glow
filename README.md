@@ -9,6 +9,7 @@ Windows-first (and macOS-compatible) Orca plugin that highlights actively runnin
 ## Features
 
 - **Animated Working Workspace Glow:** Automatically lights up any workspace or bot card in the left sidebar while an agent is actively running, and turns off smoothly when work finishes.
+- **Working Top Tab Glow:** Highlights actively working workspace tabs (including background tabs) and replying bot chat tabs in the top tab bar with the matching gradient glow.
 - **3 Color Presets & 3 Intensity Levels:** Switch between **Aurora** (violet · sky · teal), **Gold · Orange**, and **Emerald** with **Soft / Normal / Vivid** intensity.
 - **Modular Connector Lines (A · B · C):**
   - **A — Orthogonal Bot ↔ Workspace Line:** Crisp 90-degree bracket along the left sidebar gutter linking the originating bot to active workspace(s), pinned even when you click into the destination workspace.
@@ -43,6 +44,7 @@ Windows-first (and macOS-compatible) Orca plugin that highlights actively runnin
 윈도우(및 macOS) Orca 왼쪽 사이드바에서 **작업 중인 워크스페이스와 봇 칸에 그라데이션 반짝임과 연결선(A·B·C)**을 표시해 주는 독립 커뮤니티 플러그인입니다. (`Go` 등 별도 도구 설치 불필요)
 
 - **최초 1회 적용 / 원복:** 오른쪽 **Workspace Glow** 패널에서 **`적용 (Apply)`** 클릭 후 **Orca를 완전히 종료(트레이 포함)하고 1회 재시작**하세요.
+- **상단 동작 중인 탭 반짝임:** 워크스페이스 상단 탭(백그라운드 실행 탭 포함)과 응답 중인 봇 채팅방 상단 탭에도 같은 그라데이션 반짝임을 개별 스위치로 켜고 끌 수 있습니다.
 - **옵션 실시간 반영:** 최초 1회 재시작 이후에는 색상 프리셋(오로라 / 골드·오렌지 / 에메랄드), 강도(은은하게 / 보통 / 선명하게), 연결선 스위치(A·B·C)를 바꿀 때 **재시작 없이 약 1초 안에 바로 반영**됩니다.
 - **업데이트 · 제거 전 주의:** Orca를 업데이트하거나 플러그인을 제거하기 전에 패널에서 **`원복 (Revert)`**을 누르고 재시작하는 것을 권장합니다.
 

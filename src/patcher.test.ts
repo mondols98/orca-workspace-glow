@@ -102,7 +102,7 @@ test('apply, update style, and revert restore byte-identical original index.html
       env
     )
     assert.equal(restyled.applied, true)
-    assert.ok(readFileSync(cssPath, 'utf8').includes('preset=gold intensity=vivid lines=A:0,B:1,C:0'))
+    assert.ok(readFileSync(cssPath, 'utf8').includes('preset=gold intensity=vivid tab=1 lines=A:0,B:1,C:0'))
     const ver2 = readFileSync(verPath, 'utf8')
     assert.notEqual(ver2, ver1)
 
@@ -171,6 +171,8 @@ test('patchIndexContent handles long Korean/space Windows paths without losing e
 test('buildGlowCss reflects presets and all line/glow toggle flags cleanly', () => {
   const aurora = buildGlowCss({ ...DEFAULT_CONFIG, preset: 'aurora' })
   assert.ok(aurora.includes('#8b5cf6'))
+  assert.ok(aurora.includes('--wg-tab-glow: 1'))
+  assert.ok(aurora.includes('[data-tab-id]:is([data-agent-activity-status="working"]'))
   assert.ok(aurora.includes('--wg-line-a: 1'))
   assert.ok(aurora.includes('--wg-line-b: 1'))
   assert.ok(aurora.includes('--wg-line-c: 1'))
@@ -180,12 +182,15 @@ test('buildGlowCss reflects presets and all line/glow toggle flags cleanly', () 
     ...DEFAULT_CONFIG,
     preset: 'emerald',
     workingGlow: false,
+    tabGlow: false,
     activeHighlight: true,
     lineBotWorker: false,
     lineTree: false,
     lineMainBridge: false
   })
   assert.ok(custom.includes('16, 185, 129'))
+  assert.ok(custom.includes('--wg-tab-glow: 0'))
+  assert.ok(custom.includes('Working top tab glow disabled'))
   assert.ok(custom.includes('--wg-line-a: 0'))
   assert.ok(custom.includes('Tree lineage glow lines disabled'))
   assert.ok(custom.includes('Main shell bridge edge disabled'))

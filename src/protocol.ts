@@ -19,6 +19,7 @@ export interface GlowConfig {
   preset: PresetId
   intensity: IntensityId
   workingGlow: boolean
+  tabGlow: boolean
   activeHighlight: boolean
   lineBotWorker: boolean
   lineTree: boolean
@@ -46,6 +47,7 @@ export const DEFAULT_CONFIG: GlowConfig = {
   preset: 'aurora',
   intensity: 'normal',
   workingGlow: true,
+  tabGlow: true,
   activeHighlight: true,
   lineBotWorker: true,
   lineTree: true,
