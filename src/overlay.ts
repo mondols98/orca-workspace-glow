@@ -28,11 +28,15 @@ export function buildOverlayScript(): string {
   var stop2 = null;
   var stop3 = null;
   var rafId = 0;
-  var lastBotKey = null;
+  var activeSessionBotKey = null;
+  var lastBotWorkKey = null;
+  var lastBotWorkAt = 0;
+  var prevTargetCount = 0;
   var lastSignature = '';
   var lastVer = null;
   var checkingVer = false;
   var currentCssLink = null;
+  var BOT_HANDOFF_WINDOW_MS = 12000;
 
   function ensureSvg() {
     if (svg && document.body.contains(svg)) return svg;
@@ -296,17 +300,24 @@ export function buildOverlayScript(): string {
       document.querySelector('[data-bot-sidebar-list]');
     var mainPane = document.querySelector('[data-workspace-shell-content]');
 
+    /* Track only bots that are CURRENTLY working (with timestamp for brief dispatch handoff) */
+    var now = Date.now();
+    var currentlyWorkingBotKey = null;
+    var currentlyActiveBotKey = null;
     if (botList) {
       var bCardsAll = botList.querySelectorAll(CARD_SEL);
       for (var bi = 0; bi < bCardsAll.length; bi++) {
         var bc = bCardsAll[bi];
         if (bc.closest('[data-bot-sidebar-line]')) continue;
-        if (isWorkingCard(bc) || isActiveCard(bc)) {
-          var k = getBotCardKey(bc);
-          if (k) {
-            lastBotKey = k;
-            break;
-          }
+        var bk = getBotCardKey(bc);
+        if (!bk) continue;
+        if (!currentlyWorkingBotKey && isWorkingCard(bc)) {
+          currentlyWorkingBotKey = bk;
+          lastBotWorkKey = bk;
+          lastBotWorkAt = now;
+        }
+        if (!currentlyActiveBotKey && isActiveCard(bc)) {
+          currentlyActiveBotKey = bk;
         }
       }
     }
@@ -331,33 +342,58 @@ export function buildOverlayScript(): string {
     var plan = [];
     var pinnedBot = null;
 
-    /* Option A: Crisp 90-degree orthogonal bracket along left sidebar margin connecting Bot -> Workspace card */
+    /* Option A: Crisp 90-degree orthogonal bracket ONLY when a bot is actually linked to the working workspace(s).
+     * Never highlights a bot when the user chats directly inside a workspace with no bot involvement. */
     if (cfg.lineA && botList) {
       var botCards = Array.prototype.slice.call(botList.querySelectorAll(CARD_SEL)).filter(function (el) {
         return !el.closest('[data-bot-sidebar-line]');
       });
 
-      var srcBot =
-        botCards.find(function (el) {
-          return isWorkingCard(el) && isVisibleRect(el.getBoundingClientRect(), sbRect);
-        }) ||
-        botCards.find(function (el) {
-          return isActiveCard(el) && isVisibleRect(el.getBoundingClientRect(), sbRect);
-        }) ||
-        (function () {
-          var pinned = findBotCardByKey(botList, lastBotKey);
-          return pinned && isVisibleRect(pinned.getBoundingClientRect(), sbRect) ? pinned : null;
-        })() ||
-        botCards.find(function (el) {
-          var entry = el.closest('[data-bot-sidebar-entry]');
-          return entry && entry.querySelector('[data-bot-sidebar-line]') && isVisibleRect(el.getBoundingClientRect(), sbRect);
-        });
-
-      var targets = workingItems.filter(function (item) {
-        if (!srcBot) return false;
-        if (item.el === srcBot) return false;
+      var workspaceTargets = workingItems.filter(function (item) {
         var inBotList = botList.contains(item.el);
         return !inBotList || Boolean(item.el.closest('[data-bot-sidebar-line]'));
+      });
+
+      if (workspaceTargets.length === 0) {
+        /* All workspace jobs finished: clear session pin so later direct workspace chats stay independent */
+        activeSessionBotKey = null;
+      } else {
+        if (currentlyWorkingBotKey) {
+          activeSessionBotKey = currentlyWorkingBotKey;
+        } else if (!activeSessionBotKey && prevTargetCount === 0) {
+          /* Workspace just started while viewing a bot chat or right after a bot finished dispatching */
+          if (currentlyActiveBotKey) {
+            activeSessionBotKey = currentlyActiveBotKey;
+          } else if (lastBotWorkKey && now - lastBotWorkAt <= BOT_HANDOFF_WINDOW_MS) {
+            activeSessionBotKey = lastBotWorkKey;
+          }
+        }
+      }
+      prevTargetCount = workspaceTargets.length;
+
+      var srcBot = null;
+      if (workspaceTargets.length > 0) {
+        if (currentlyWorkingBotKey) {
+          var wb = findBotCardByKey(botList, currentlyWorkingBotKey);
+          if (wb && isVisibleRect(wb.getBoundingClientRect(), sbRect)) srcBot = wb;
+        }
+        if (!srcBot && activeSessionBotKey) {
+          var pinned = findBotCardByKey(botList, activeSessionBotKey);
+          if (pinned && isVisibleRect(pinned.getBoundingClientRect(), sbRect)) srcBot = pinned;
+        }
+        if (!srcBot) {
+          /* Only match an attached bot entry if its own child worker line is currently working */
+          srcBot = botCards.find(function (el) {
+            var entry = el.closest('[data-bot-sidebar-entry]');
+            if (!entry) return false;
+            var workingLine = entry.querySelector('[data-bot-sidebar-line] ' + WORKING_SEL);
+            return Boolean(workingLine) && isVisibleRect(el.getBoundingClientRect(), sbRect);
+          }) || null;
+        }
+      }
+
+      var targets = workspaceTargets.filter(function (item) {
+        return Boolean(srcBot) && item.el !== srcBot;
       });
 
       if (srcBot && targets.length > 0) {
@@ -374,6 +410,9 @@ export function buildOverlayScript(): string {
           plan.push({ kind: 'curve', d: dA, p1: { x: x1, y: y1 }, p2: { x: x2, y: y2 }, solid: true, dashed: true });
         }
       }
+    } else {
+      activeSessionBotKey = null;
+      prevTargetCount = 0;
     }
 
     var prevPinned = document.querySelectorAll('.wg-source-pinned');

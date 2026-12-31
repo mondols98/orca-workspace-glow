@@ -85,6 +85,7 @@ test('apply, update style, and revert restore byte-identical original index.html
     assert.ok(scriptText.includes('userSpaceOnUse'))
     assert.ok(scriptText.includes('findRunningSubRowRects'))
     assert.ok(scriptText.includes('wg-ver.js'))
+    assert.ok(scriptText.includes('activeSessionBotKey'))
     const verPath = join(dir, 'wg-ver.js')
     const ver1 = readFileSync(verPath, 'utf8')
     assert.ok(ver1.startsWith('window.__wgVer = '))
